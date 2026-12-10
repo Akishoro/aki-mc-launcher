@@ -1,16 +1,9 @@
 {
     "back": "<- Back",
-    "selectVersion": "Select version (hover to preview, click to open):",
+    "selectVersion": "Select version:",
     "customVersionOption": "[+] Download / enter another version...",
     "askUsername": "Enter username (default Player, Esc — back): ",
-    "askVersion": "Enter version number (e.g. 26.1 or 1.20.4, Esc — back): ",
-    "versionMenuTitle": "Manage version {ver}:",
-    "actionPlay": "▶ Play",
-    "actionSettings": "⚙ Settings (change icon)",
-    "actionDelete": "✖ Delete version",
-    "selectIcon": "Choose ASCII icon for version {ver}:",
-    "confirmDelete": "Delete version folder {ver}? This cannot be undone:",
-    "yesDelete": "Yes, delete permanently",
+    "askVersion": "Enter version number (e.g. 1.20.4, Esc — back): ",
     "checkingJava": "\nChecking Java {ver}...",
     "downloadingJava": "Java {ver} not found. Downloading portable runtime...",
     "extractingJava": "Extracting Java...",
@@ -18,6 +11,8 @@
     "preparing": "\nPreparing to launch Minecraft {ver} for {user}...",
     "logsPath": "Logs are saved to: {path}\n",
     "downloading": "Downloading",
-    "of": "of",
+    "dryRun": "\n[dry-run] No game will be started.\n  Java: {java}\n  Version: {ver}\n  Game directory: {dir}\n  Memory: {min} - {max}\n",
+    "javaPending": "Java {ver} (will be downloaded on first real launch)",
+    "launchFailed": "Could not start Minecraft. Check the log: {path}",
     "closed": "\nGame closed with exit code: {code}"
 }

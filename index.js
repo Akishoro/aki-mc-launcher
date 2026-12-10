@@ -1,315 +1,237 @@
-const { Client, Authenticator } = require('minecraft-launcher-core');
-const term = require('terminal-kit').terminal;
 const path = require('path');
-const fs = require('fs');
-const AdmZip = require('adm-zip');
 
+const { CONFIG } = require('./src/config');
+const { createLogger } = require('./src/logger');
+const { loadLocale, listLocales } = require('./src/locales');
+const { getRequiredJavaVersion, getInstalledVersions } = require('./src/versions');
+const { ensureJava, findJavaExecutable } = require('./src/java');
+const { startGame } = require('./src/launch');
+const { parseArgs, HELP } = require('./src/args');
+const { term, renderHeader, renderProgressBar, selectMenu, askInput } = require('./src/tui');
 
-const CONFIG = {
-    defaultVersion: '1.20.4',
-    defaultUsername: 'Player',
-    memory: {
-        min: '2G',
-        max: '4G'
-    },
-    paths: {
-        root: path.join(process.cwd(), 'minecraft'),
-        versions: path.join(process.cwd(), 'minecraft', 'versions'),
-        runtime: path.join(process.cwd(), 'runtime'),
-        logs: path.join(process.cwd(), 'logs'),
-        locales: path.join(process.cwd(), 'locales')
+function validateLang(langCode) {
+    const available = listLocales(CONFIG.paths.locales);
+    if (!available.includes(langCode)) {
+        throw new Error(`Unknown language "${langCode}". Available: ${available.join(', ')}`);
     }
-};
-
-
-if (!fs.existsSync(CONFIG.paths.logs)) {
-    fs.mkdirSync(CONFIG.paths.logs, { recursive: true });
 }
 
-const timestamp = new Date().toISOString().replace(/[:.]/g, '-').replace('T', '_').slice(0, 19);
-const logFilePath = path.join(CONFIG.paths.logs, `log-${timestamp}.txt`);
-const logStream = fs.createWriteStream(logFilePath, { flags: 'a' });
-
-function writeLog(tag, message) {
-    const time = new Date().toLocaleTimeString();
-    logStream.write(`[${time}] [${tag}] ${String(message).trim()}\n`);
-}
-
-
-function loadLocale(langCode) {
-    const filePath = path.join(CONFIG.paths.locales, `${langCode}.json`);
-    const dict = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-
-    return (key, vars = {}) => {
-        let text = dict[key] || key;
-        for (const [k, v] of Object.entries(vars)) {
-            text = text.replace(`{${k}}`, v);
-        }
-        return text;
-    };
-}
-
-function renderHeader() {
-    term.clear();
-    term.cyan(`
-     █████╗ ██╗  ██╗██╗
-    ██╔══██╗██║ ██╔╝██║
-    ███████║█████╔╝ ██║
-    ██╔══██║██╔═██╗ ██║
-    ██║  ██║██║  ██╗██║
-    ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝
-    `);
-    term.green('=== Minecraft Launcher ===\n\n');
-}
-
-function renderProgressBar(label, current, total) {
-    const width = 25;
-    const percent = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
-    const filled = Math.round((width * percent) / 100);
-    const bar = '█'.repeat(filled) + '░'.repeat(width - filled);
-
-    process.stdout.write(`\r${label} [${bar}] ${percent}%   `);
-}
-
-const selectMenu = (items) => new Promise((resolve) => {
-    term.singleColumnMenu(items, {
-        style: term.white,
-        selectedStyle: term.black.bgCyan
-    }, (err, res) => resolve(res));
-});
-
-const askInput = (promptText) => new Promise((resolve) => {
-    term.cyan(promptText);
-    term.inputField({ cancelable: true }, (err, input) => {
-        term('\n');
-        resolve(input === undefined ? null : input);
-    });
-});
-
-
-function getInstalledVersions() {
-    if (!fs.existsSync(CONFIG.paths.versions)) return [];
-
-    return fs.readdirSync(CONFIG.paths.versions, { withFileTypes: true })
-        .filter(dirent => dirent.isDirectory())
-        .map(dirent => dirent.name);
-}
-
-function getRequiredJavaVersion(mcVersion) {
-    const parts = mcVersion.split('.').map(Number);
-    const major = parts[0] || 1;
-    const minor = parts[1] || 0;
-    const patch = parts[2] || 0;
-
-    if (major >= 26) return 21;
-    if (minor < 17) return 8;
-    if (minor === 20 && patch >= 5) return 21;
-    if (minor >= 21) return 21;
-    return 17;
-}
-
-function findJavaExecutable(dir) {
-    if (!fs.existsSync(dir)) return null;
-
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const fullPath = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-            const found = findJavaExecutable(fullPath);
-            if (found) return found;
-        } else if (entry.name.toLowerCase() === 'javaw.exe') {
-            return fullPath;
-        }
-    }
-    return null;
-}
-
-async function ensureJava(javaVer, t) {
-    const javaBaseDir = path.join(CONFIG.paths.runtime, `java-${javaVer}`);
-
-    console.log(t('checkingJava', { ver: javaVer }));
-    const existingJava = findJavaExecutable(javaBaseDir);
-    if (existingJava) {
-        console.log(t('javaReady', { ver: javaVer }));
-        return existingJava;
-    }
-
-    console.log(t('downloadingJava', { ver: javaVer }));
-    writeLog('INFO', `Downloading Java ${javaVer} from Adoptium API...`);
-
-    const downloadUrl = [
-        'https://' + 'api.adoptium.net',
-        'v3',
-        'binary',
-        'latest',
-        javaVer,
-        'ga/windows/x64/jre/hotspot/normal/eclipse?project=jdk'
-    ].join('/');
-
-    const response = await fetch(downloadUrl);
-    if (!response.ok) {
-        throw new Error(`Failed to download Java ${javaVer}: HTTP ${response.status}`);
-    }
-
-    const zipPath = path.join(process.cwd(), `temp-java-${javaVer}.zip`);
-    const totalBytes = Number(response.headers.get('content-length')) || 0;
-    let downloadedBytes = 0;
-
-    renderProgressBar(`Java ${javaVer}`, 0, totalBytes || 1);
-
-    const reader = response.body.getReader();
-    const fileStream = fs.createWriteStream(zipPath);
-
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        downloadedBytes += value.length;
-        fileStream.write(value);
-
-        if (totalBytes > 0) {
-            renderProgressBar(`Java ${javaVer}`, downloadedBytes, totalBytes);
-        } else {
-            const mb = (downloadedBytes / 1024 / 1024).toFixed(1);
-            process.stdout.write(`\rJava ${javaVer}: ${mb} MB...   `);
-        }
-    }
-
-    await new Promise((resolve) => fileStream.end(resolve));
-    process.stdout.write('\n');
-
-    console.log(t('extractingJava'));
-    fs.mkdirSync(javaBaseDir, { recursive: true });
-
-    const zip = new AdmZip(zipPath);
-    zip.extractAllTo(javaBaseDir, true);
-    fs.unlinkSync(zipPath);
-
-    console.log(t('javaReady', { ver: javaVer }));
-    writeLog('INFO', `Java ${javaVer} installed to ${javaBaseDir}`);
-
-    return findJavaExecutable(javaBaseDir);
-}
-
-async function launchMinecraft({ langCode, username, version, t }) {
-    const requiredJavaVer = getRequiredJavaVersion(version);
-    let customJavaPath;
-
-    try {
-        customJavaPath = await ensureJava(requiredJavaVer, t);
-    } catch (err) {
-        console.error(`\n[ERROR] ${err.message}`);
-        writeLog('ERROR', err.message);
-        logStream.end();
-        return;
-    }
-
-    console.log(t('preparing', { ver: version, user: username }));
-    console.log(t('logsPath', { path: logFilePath }));
-    writeLog('INFO', `Language: ${langCode.toUpperCase()} | Version: ${version} | Java: ${requiredJavaVer} | Player: ${username}`);
-
-    const launcher = new Client();
-    const opts = {
-        authorization: Authenticator.getAuth(username),
-        root: CONFIG.paths.root,
-        javaPath: customJavaPath,
-        version: {
-            number: version,
-            type: 'release'
-        },
-        memory: CONFIG.memory
-    };
-
-    launcher.on('progress', (e) => {
-        renderProgressBar(`${t('downloading')} [${e.type}]`, e.task, e.total);
-    });
-
-    launcher.on('debug', (e) => {
-        writeLog('DEBUG', e);
-    });
-
-    launcher.on('data', (e) => {
-        writeLog('GAME', e);
-        process.stdout.write(`\n[GAME] ${e}`);
-    });
-
-    launcher.on('close', (code) => {
-        writeLog('CLOSE', `Game closed with code: ${code}`);
-        console.log(t('closed', { code }));
-        logStream.end();
-        process.exit(0);
-    });
-
-    launcher.launch(opts);
-}
-
-async function main() {
-    term.on('key', (name) => {
-        if (name === 'CTRL_C') {
-            term.grabInput(false);
-            process.exit();
-        }
-    });
-
+async function runInteractive() {
     const state = {
         step: 1,
-        langCode: 'ru',
-        t: loadLocale('ru'),
+        langCode: CONFIG.defaultLang,
+        t: loadLocale(CONFIG.paths.locales, CONFIG.defaultLang),
         username: CONFIG.defaultUsername,
         version: CONFIG.defaultVersion
     };
 
-    while (state.step <= 4) {
-        renderHeader();
-
+    for (;;) {
         if (state.step === 1) {
+            renderHeader();
             term.bold('Select language / Выберите язык:\n');
-            const langChoice = await selectMenu(['Русский (RU)', 'English (EN)']);
-            state.langCode = langChoice.selectedIndex === 1 ? 'en' : 'ru';
-            state.t = loadLocale(state.langCode);
+            const choice = await selectMenu(['Русский (RU)', 'English (EN)']);
+            if (!choice) return null; // ESC on the first screen exits the launcher
+            state.langCode = choice.selectedIndex === 1 ? 'en' : 'ru';
+            state.t = loadLocale(CONFIG.paths.locales, state.langCode);
             state.step = 2;
-        }
-        else if (state.step === 2) {
-            const usernameInput = await askInput(state.t('askUsername'));
-            if (usernameInput === null) {
+        } else if (state.step === 2) {
+            renderHeader();
+            const input = await askInput(state.t('askUsername'));
+            if (input === null) {
                 state.step = 1;
                 continue;
             }
-            state.username = usernameInput.trim() || CONFIG.defaultUsername;
+            state.username = input.trim() || CONFIG.defaultUsername;
             state.step = 3;
-        }
-        else if (state.step === 3) {
-            const installedVersions = getInstalledVersions();
+        } else if (state.step === 3) {
+            renderHeader();
+            const installed = getInstalledVersions(CONFIG.paths.versions);
             term.bold(`${state.t('selectVersion')}\n`);
 
-            const menuItems = [
-                ...installedVersions,
+            const items = [
+                ...installed,
                 state.t('customVersionOption'),
                 state.t('back')
             ];
-            const versionChoice = await selectMenu(menuItems);
-
-            if (versionChoice.selectedIndex === menuItems.length - 1) {
+            const choice = await selectMenu(items);
+            if (!choice) {
                 state.step = 2;
                 continue;
             }
-            if (versionChoice.selectedIndex === menuItems.length - 2) {
+            if (choice.selectedIndex === items.length - 1) {
+                state.step = 2;
+                continue;
+            }
+            if (choice.selectedIndex === items.length - 2) {
                 state.step = 4;
                 continue;
             }
+            state.version = installed[choice.selectedIndex] || choice.selectedText;
+            return state;
+        } else {
+            renderHeader();
+            const input = await askInput(state.t('askVersion'));
+            if (input === null) {
+                state.step = 3;
+                continue;
+            }
+            state.version = input.trim() || CONFIG.defaultVersion;
+            return state;
+        }
+    }
+}
 
-            state.version = versionChoice.selectedText;
-            break;
+async function runSession({ version, username, langCode, t, log, dryRun }) {
+    const javaVer = getRequiredJavaVersion(version);
+
+    console.log(t('preparing', { ver: version, user: username }));
+    console.log(t('logsPath', { path: log.path }));
+
+    if (dryRun) {
+        const installedJava = findJavaExecutable(path.join(CONFIG.paths.runtime, `java-${javaVer}`));
+        console.log(t('dryRun', {
+            java: installedJava || t('javaPending', { ver: javaVer }),
+            ver: version,
+            dir: CONFIG.paths.root,
+            min: CONFIG.memory.min,
+            max: CONFIG.memory.max
+        }));
+        log.write('INFO', `Dry run: version=${version} java=${javaVer} javaPath=${installedJava || 'not installed'}`);
+        return 0;
+    }
+
+    log.write('INFO', `Language: ${langCode.toUpperCase()} | Version: ${version} | Java: ${javaVer} | Player: ${username}`);
+
+    let javaPath;
+    try {
+        javaPath = await ensureJava(javaVer, {
+            runtimeDir: CONFIG.paths.runtime,
+            t,
+            log,
+            onProgress: (downloaded, total) => {
+                if (total > 0) {
+                    renderProgressBar(`Java ${javaVer}`, downloaded, total);
+                } else {
+                    process.stdout.write(`\rJava ${javaVer}: ${(downloaded / (1024 * 1024)).toFixed(1)} MB   `);
+                }
+            }
+        });
+    } catch (error) {
+        process.stdout.write('\n');
+        console.error(`\n[ERROR] ${error.message}`);
+        log.write('ERROR', error.message);
+        return 1;
+    }
+    process.stdout.write('\n');
+
+    const result = await startGame({
+        version,
+        username,
+        root: CONFIG.paths.root,
+        javaPath,
+        memory: CONFIG.memory,
+        log,
+        onProgress: (event) => renderProgressBar(`${t('downloading')} [${event.type}]`, event.task, event.total),
+        onData: (chunk) => process.stdout.write(`\n[GAME] ${chunk}`)
+    });
+
+    if (!result.started) {
+        process.stdout.write('\n');
+        console.error(`\n[ERROR] ${t('launchFailed', { path: log.path })}`);
+        return result.code;
+    }
+
+    process.stdout.write('\n');
+    console.log(t('closed', { code: result.code }));
+    log.write('INFO', `Game closed with exit code ${result.code}`);
+    return result.code;
+}
+
+async function main() {
+    let args;
+    try {
+        args = parseArgs(process.argv.slice(2));
+    } catch (error) {
+        console.error(`[ERROR] ${error.message}\n`);
+        console.log(HELP);
+        return 1;
+    }
+
+    if (args.help) {
+        console.log(HELP);
+        return 0;
+    }
+
+    const log = createLogger(CONFIG.paths.logs);
+    let shuttingDown = false;
+
+    async function shutdown(code) {
+        if (shuttingDown) return;
+        shuttingDown = true;
+        try {
+            term.grabInput(false);
+        } catch {
+            // Terminal was not grabbing input, nothing to restore.
         }
-        else if (state.step === 4) {const customInput = await askInput(state.t('askVersion'));
-        if (customInput === null) {
-        state.step = 3;
-        continue;
-              }
-        state.version = customInput.trim() || CONFIG.defaultVersion;
-        break;
+        try {
+            term('\n');
+        } catch {
+            // Terminal is gone, ignore.
         }
-       }
-        term.grabInput(false);
-        await launchMinecraft(state);
+        await log.close();
+        process.exit(Number.isFinite(code) ? code : 0);
+    }
+
+    term.on('key', (name) => {
+        if (name === 'CTRL_C') {
+            log.write('INFO', 'Interrupted by user (Ctrl+C)');
+            shutdown(130);
         }
-main();
+    });
+    process.on('SIGINT', () => shutdown(130));
+    process.on('uncaughtException', (error) => {
+        log.write('FATAL', error && error.stack ? error.stack : String(error));
+        console.error(`\n[FATAL] ${error && error.message ? error.message : error}`);
+        shutdown(1);
+    });
+    process.on('unhandledRejection', (reason) => {
+        log.write('FATAL', `Unhandled rejection: ${reason && reason.stack ? reason.stack : String(reason)}`);
+        console.error(`\n[FATAL] ${reason && reason.message ? reason.message : reason}`);
+        shutdown(1);
+    });
+
+    try {
+        const langCode = args.lang || CONFIG.defaultLang;
+        validateLang(langCode);
+
+        const session = args.version
+            ? { version: args.version, username: args.username || CONFIG.defaultUsername, langCode, t: loadLocale(CONFIG.paths.locales, langCode) }
+            : await runInteractive();
+
+        if (!session) return await shutdown(0);
+
+        // The TUI grabbed stdin; release it before the game starts so the
+        // terminal is back in normal mode while Minecraft runs.
+        try {
+            term.grabInput(false);
+        } catch {
+            // Input was not grabbed (CLI mode), nothing to release.
+        }
+
+        const code = await runSession({ ...session, log, dryRun: args.dryRun });
+        return await shutdown(code);
+    } catch (error) {
+        log.write('FATAL', error && error.stack ? error.stack : String(error));
+        console.error(`\n[FATAL] ${error && error.message ? error.message : error}`);
+        return await shutdown(1);
+    }
+}
+
+main().then((code) => {
+    // `shutdown()` calls process.exit(); this only runs for early returns such
+    // as --help and argument errors.
+    if (Number.isFinite(code)) process.exitCode = code;
+}).catch((error) => {
+    console.error(`[FATAL] ${error && error.message ? error.message : error}`);
+    process.exitCode = 1;
+});

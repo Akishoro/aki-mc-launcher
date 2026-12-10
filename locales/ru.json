@@ -1,16 +1,9 @@
 {
     "back": "<- Назад",
-    "selectVersion": "Выберите версию (наведите для предпросмотра, кликните для выбора):",
+    "selectVersion": "Выберите версию:",
     "customVersionOption": "[+] Скачать / ввести другую версию...",
     "askUsername": "Введите никнейм (по умолчанию Player, Esc — назад): ",
-    "askVersion": "Введите номер версии (например 26.1 или 1.20.4, Esc — назад): ",
-    "versionMenuTitle": "Управление версией {ver}:",
-    "actionPlay": "▶ Запустить",
-    "actionSettings": "⚙ Настройки (сменить иконку)",
-    "actionDelete": "✖ Удалить версию",
-    "selectIcon": "Выберите ASCII-иконку для версии {ver}:",
-    "confirmDelete": "Удалить папку версии {ver}? Это действие необратимо:",
-    "yesDelete": "Да, удалить навсегда",
+    "askVersion": "Введите номер версии (например 1.20.4, Esc — назад): ",
     "checkingJava": "\nПроверка наличия Java {ver}...",
     "downloadingJava": "Java {ver} не найдена. Скачивание портативной версии...",
     "extractingJava": "Распаковка Java...",
@@ -18,6 +11,8 @@
     "preparing": "\nПодготовка к запуску Minecraft {ver} для игрока {user}...",
     "logsPath": "Логи записываются в: {path}\n",
     "downloading": "Скачивание",
-    "of": "из",
+    "dryRun": "\n[проверка] Игра не будет запущена.\n  Java: {java}\n  Версия: {ver}\n  Каталог игры: {dir}\n  Память: {min} - {max}\n",
+    "javaPending": "Java {ver} (будет скачана при первом запуске)",
+    "launchFailed": "Не удалось запустить Minecraft. Подробности в логе: {path}",
     "closed": "\nИгра закрыта с кодом: {code}"
 }
