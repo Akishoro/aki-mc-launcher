@@ -1,0 +1,14 @@
+{
+    "askUsername": "Enter username (default Player): ",
+    "installed": "Installed versions",
+    "askVersion": "Enter version (default {def}): ",
+    "checkingJava": "\nChecking Java {ver}...",
+    "downloadingJava": "Java {ver} not found. Downloading portable runtime...",
+    "extractingJava": "Extracting Java...",
+    "javaReady": "Java {ver} is ready!",
+    "preparing": "\nPreparing to launch Minecraft {ver} for {user}...",
+    "logsPath": "Logs are saved to: {path}\n",
+    "downloading": "Downloading",
+    "of": "of",
+    "closed": "\nGame closed with exit code: {code}"
+}

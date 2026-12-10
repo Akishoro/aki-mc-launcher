@@ -1,0 +1,14 @@
+{
+    "askUsername": "Введите никнейм (по умолчанию Player): ",
+    "installed": "Скачанные версии",
+    "askVersion": "Введите версию (по умолчанию {def}): ",
+    "checkingJava": "\nПроверка наличия Java {ver}...",
+    "downloadingJava": "Java {ver} не найдена. Скачивание портативной версии...",
+    "extractingJava": "Распаковка Java...",
+    "javaReady": "Java {ver} готова к работе!",
+    "preparing": "\nПодготовка к запуску Minecraft {ver} для игрока {user}...",
+    "logsPath": "Логи записываются в: {path}\n",
+    "downloading": "Скачивание",
+    "of": "из",
+    "closed": "\nИгра закрыта с кодом: {code}"
+}
