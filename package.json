@@ -12,6 +12,7 @@
   "type": "commonjs",
   "dependencies": {
     "adm-zip": "^0.6.1",
-    "minecraft-launcher-core": "^3.18.2"
+    "minecraft-launcher-core": "^3.18.2",
+    "terminal-kit": "^3.1.4"
   }
 }

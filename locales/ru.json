@@ -1,7 +1,9 @@
 {
-    "askUsername": "Введите никнейм (по умолчанию Player): ",
-    "installed": "Скачанные версии",
-    "askVersion": "Введите версию (по умолчанию {def}): ",
+    "back": "<- Назад",
+    "selectVersion": "Выберите версию (кликните мышкой или нажмите Enter):",
+    "customVersionOption": "[+] Скачать / ввести другую версию...",
+    "askUsername": "Введите никнейм (по умолчанию Player, Esc — назад): ",
+    "askVersion": "Введите номер версии (например 26.1 или 1.20.4, Esc — назад): ",
     "checkingJava": "\nПроверка наличия Java {ver}...",
     "downloadingJava": "Java {ver} не найдена. Скачивание портативной версии...",
     "extractingJava": "Распаковка Java...",
