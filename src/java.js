@@ -4,8 +4,7 @@ const { Transform, Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 const AdmZip = require('adm-zip');
 
-const FETCH_TIMEOUT_MS = 60_000;
-const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
+const DOWNLOAD_TIMEOUT_MS = 15 * 60_000;
 const MAX_ATTEMPTS = 3;
 
 function adoptiumUrl(javaVer) {
@@ -57,38 +56,47 @@ function findJavaExecutable(dir) {
 }
 
 async function downloadFile(url, destination, onProgress) {
-    const response = await fetch(url, {
-        headers: { 'user-agent': 'mc-launcher' },
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
-    });
+    // The abort timer covers the whole transfer (headers + body). Passing a
+    // short timeout to fetch() alone would abort large downloads mid-stream.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error('Download timed out')), DOWNLOAD_TIMEOUT_MS);
 
-    if (!response.ok || !response.body) {
-        throw new Error(`HTTP ${response.status} ${response.statusText}`.trim());
-    }
+    try {
+        const response = await fetch(url, {
+            headers: { 'user-agent': 'mc-launcher' },
+            signal: controller.signal
+        });
 
-    const totalBytes = Number(response.headers.get('content-length')) || 0;
-    let downloadedBytes = 0;
-
-    const counter = new Transform({
-        transform(chunk, _encoding, callback) {
-            downloadedBytes += chunk.length;
-            if (onProgress) onProgress(downloadedBytes, totalBytes);
-            callback(null, chunk);
+        if (!response.ok || !response.body) {
+            throw new Error(`HTTP ${response.status} ${response.statusText}`.trim());
         }
-    });
 
-    await pipeline(
-        Readable.fromWeb(response.body),
-        counter,
-        fs.createWriteStream(destination),
-        { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) }
-    );
+        const totalBytes = Number(response.headers.get('content-length')) || 0;
+        let downloadedBytes = 0;
 
-    if (totalBytes > 0 && downloadedBytes !== totalBytes) {
-        throw new Error(`Incomplete download: ${downloadedBytes} of ${totalBytes} bytes`);
+        const counter = new Transform({
+            transform(chunk, _encoding, callback) {
+                downloadedBytes += chunk.length;
+                if (onProgress) onProgress(downloadedBytes, totalBytes);
+                callback(null, chunk);
+            }
+        });
+
+        await pipeline(
+            Readable.fromWeb(response.body),
+            counter,
+            fs.createWriteStream(destination),
+            { signal: controller.signal }
+        );
+
+        if (totalBytes > 0 && downloadedBytes !== totalBytes) {
+            throw new Error(`Incomplete download: ${downloadedBytes} of ${totalBytes} bytes`);
+        }
+
+        return downloadedBytes;
+    } finally {
+        clearTimeout(timer);
     }
-
-    return downloadedBytes;
 }
 
 async function downloadWithRetries(javaVer, destination, { log, onProgress, attempts = MAX_ATTEMPTS, wait = delay }) {
