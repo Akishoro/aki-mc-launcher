@@ -3,3 +3,6 @@ minecraft/
 logs/
 runtime/
 *.zip
+/build/
+/dist/
+/packaging/tools/

@@ -3,10 +3,7 @@
   "version": "1.1.0",
   "description": "Lightweight CLI Minecraft launcher for Windows with automatic portable Java installation",
   "main": "index.js",
-  "scripts": {
-    "start": "node index.js",
-    "test": "node test/run.js"
-  },
+  
   "keywords": [
     "minecraft",
     "launcher",

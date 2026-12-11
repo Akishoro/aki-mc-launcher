@@ -9,6 +9,10 @@ const { startGame } = require('./src/launch');
 const { parseArgs, HELP } = require('./src/args');
 const { term, renderHeader, renderProgressBar, selectMenu, askInput } = require('./src/tui');
 
+const { loadSettings } = require('./src/settings');
+const { runSettingsMenu } = require('./src/settings_menu');
+const { runModrinthMenu } = require('./src/modrinth_menu');
+
 function validateLang(langCode) {
     const available = listLocales(CONFIG.paths.locales);
     if (!available.includes(langCode)) {
@@ -30,7 +34,7 @@ async function runInteractive() {
             renderHeader();
             term.bold('Select language / Выберите язык:\n');
             const choice = await selectMenu(['Русский (RU)', 'English (EN)']);
-            if (!choice) return null; // ESC on the first screen exits the launcher
+            if (!choice) return null;
             state.langCode = choice.selectedIndex === 1 ? 'en' : 'ru';
             state.t = loadLocale(CONFIG.paths.locales, state.langCode);
             state.step = 2;
@@ -44,6 +48,31 @@ async function runInteractive() {
             state.username = input.trim() || CONFIG.defaultUsername;
             state.step = 3;
         } else if (state.step === 3) {
+           
+            renderHeader();
+            term.bold(`${state.t('mainMenu')}\n\n`);
+            const menuItems = [
+                state.t('menuLaunch'),
+                state.t('menuSettings'),
+                state.t('menuModrinth'),
+                state.t('menuExit')
+            ];
+            const choice = await selectMenu(menuItems);
+            if (!choice) {
+                state.step = 2; 
+                continue;
+            }
+            
+            if (choice.selectedIndex === 0) {
+                state.step = 4; 
+            } else if (choice.selectedIndex === 1) {
+                await runSettingsMenu(state.t); 
+            } else if (choice.selectedIndex === 2) {
+                await runModrinthMenu(state.t, state.version, null); 
+            } else if (choice.selectedIndex === 3) {
+                return null; 
+            }
+        } else if (state.step === 4) {
             renderHeader();
             const installed = getInstalledVersions(CONFIG.paths.versions);
             term.bold(`${state.t('selectVersion')}\n`);
@@ -55,24 +84,24 @@ async function runInteractive() {
             ];
             const choice = await selectMenu(items);
             if (!choice) {
-                state.step = 2;
+                state.step = 3;
                 continue;
             }
             if (choice.selectedIndex === items.length - 1) {
-                state.step = 2;
+                state.step = 3;
                 continue;
             }
             if (choice.selectedIndex === items.length - 2) {
-                state.step = 4;
+                state.step = 5;
                 continue;
             }
             state.version = installed[choice.selectedIndex] || choice.selectedText;
             return state;
-        } else {
+        } else if (state.step === 5) {
             renderHeader();
             const input = await askInput(state.t('askVersion'));
             if (input === null) {
-                state.step = 3;
+                state.step = 4;
                 continue;
             }
             state.version = input.trim() || CONFIG.defaultVersion;
@@ -81,7 +110,8 @@ async function runInteractive() {
     }
 }
 
-async function runSession({ version, username, langCode, t, log, dryRun }) {
+async function runSession({ version, username, langCode, t, log, dryRun, settings }) {
+    const memory = (settings && settings.memory) ? settings.memory : CONFIG.memory;
     const javaVer = getRequiredJavaVersion(version);
 
     console.log(t('preparing', { ver: version, user: username }));
@@ -93,14 +123,14 @@ async function runSession({ version, username, langCode, t, log, dryRun }) {
             java: installedJava || t('javaPending', { ver: javaVer }),
             ver: version,
             dir: CONFIG.paths.root,
-            min: CONFIG.memory.min,
-            max: CONFIG.memory.max
+            min: memory.min,
+            max: memory.max
         }));
-        log.write('INFO', `Dry run: version=${version} java=${javaVer} javaPath=${installedJava || 'not installed'}`);
+        log.write('INFO', `Dry run: version=${version} java=${javaVer} javaPath=${installedJava || 'not installed'} mem=${memory.min}/${memory.max}`);
         return 0;
     }
 
-    log.write('INFO', `Language: ${langCode.toUpperCase()} | Version: ${version} | Java: ${javaVer} | Player: ${username}`);
+    log.write('INFO', `Language: ${langCode.toUpperCase()} | Version: ${version} | Java: ${javaVer} | Player: ${username} | Memory: ${memory.min}/${memory.max}`);
 
     let javaPath;
     try {
@@ -129,7 +159,7 @@ async function runSession({ version, username, langCode, t, log, dryRun }) {
         username,
         root: CONFIG.paths.root,
         javaPath,
-        memory: CONFIG.memory,
+        memory: memory,
         log,
         onProgress: (event) => renderProgressBar(`${t('downloading')} [${event.type}]`, event.task, event.total),
         onData: (chunk) => process.stdout.write(`\n[GAME] ${chunk}`)
@@ -163,21 +193,14 @@ async function main() {
     }
 
     const log = createLogger(CONFIG.paths.logs);
+    const settings = loadSettings();
     let shuttingDown = false;
 
     async function shutdown(code) {
         if (shuttingDown) return;
         shuttingDown = true;
-        try {
-            term.grabInput(false);
-        } catch {
-            // Terminal was not grabbing input, nothing to restore.
-        }
-        try {
-            term('\n');
-        } catch {
-            // Terminal is gone, ignore.
-        }
+        try { term.grabInput(false); } catch {}
+        try { term('\n'); } catch {}
         await log.close();
         process.exit(Number.isFinite(code) ? code : 0);
     }
@@ -205,20 +228,19 @@ async function main() {
         validateLang(langCode);
 
         const session = args.version
-            ? { version: args.version, username: args.username || CONFIG.defaultUsername, langCode, t: loadLocale(CONFIG.paths.locales, langCode) }
+            ? { 
+                version: args.version, 
+                username: args.username || CONFIG.defaultUsername, 
+                langCode, 
+                t: loadLocale(CONFIG.paths.locales, langCode) 
+              }
             : await runInteractive();
 
         if (!session) return await shutdown(0);
 
-        // The TUI grabbed stdin; release it before the game starts so the
-        // terminal is back in normal mode while Minecraft runs.
-        try {
-            term.grabInput(false);
-        } catch {
-            // Input was not grabbed (CLI mode), nothing to release.
-        }
+        try { term.grabInput(false); } catch {}
 
-        const code = await runSession({ ...session, log, dryRun: args.dryRun });
+        const code = await runSession({ ...session, log, dryRun: args.dryRun, settings });
         return await shutdown(code);
     } catch (error) {
         log.write('FATAL', error && error.stack ? error.stack : String(error));
@@ -228,8 +250,6 @@ async function main() {
 }
 
 main().then((code) => {
-    // `shutdown()` calls process.exit(); this only runs for early returns such
-    // as --help and argument errors.
     if (Number.isFinite(code)) process.exitCode = code;
 }).catch((error) => {
     console.error(`[FATAL] ${error && error.message ? error.message : error}`);

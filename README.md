@@ -45,6 +45,17 @@ npm start
 
 Or double-click **`Launcher.bat`** — it changes into its own folder and starts the launcher.
 
+### Installer
+
+`dist\mc-launcher-setup-<version>.exe` installs the launcher for the current user, no administrator rights required:
+
+* installs into `%LOCALAPPDATA%\Programs\mc-launcher`;
+* bundles the application and a portable Node.js runtime, so Node.js does not have to be installed;
+* creates a Start Menu shortcut, an optional desktop shortcut and an uninstaller;
+* keeps `minecraft\`, `runtime\` and `logs\` on uninstall — delete the installation folder manually to remove worlds and the Java runtime.
+
+The installer is not code-signed, so Windows SmartScreen may show "Windows protected your PC": choose **More info → Run anyway**.
+
 ---
 
 ## Usage
@@ -89,6 +100,7 @@ mc-launcher/
 │  ├─ tui.js         terminal-kit menus, input, progress bar
 │  └─ versions.js    version parsing and Java requirement mapping
 ├─ locales/          ru.json, en.json
+├─ packaging/        installer sources: NSIS script, build script, icon
 ├─ test/             node:test suite
 ├─ Launcher.bat      Windows starter
 └─ package.json
