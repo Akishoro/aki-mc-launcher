@@ -178,7 +178,7 @@ The test suite covers Java version mapping, locale completeness, argument parsin
 ## Roadmap
 
 * [ ] Microsoft account authentication (OAuth2)
-* [ ] Modrinth / CurseForge catalog: search and one-click install of mods, modpacks, shaders
+* [ ] ~~Modrinth~~ / CurseForge catalog: search and one-click install of mods, modpacks, shaders
 * [ ] Proxy / WARP support for unstable networks
 * [ ] Version management UI: per-version icons, renaming, deletion
 
