@@ -5,7 +5,7 @@ function pad(value) {
     return String(value).padStart(2, '0');
 }
 
-// Local (not UTC) timestamp so the file name matches the time inside the log.
+
 function fileStamp(date = new Date()) {
     return [
         date.getFullYear(),
@@ -22,10 +22,6 @@ function timeStamp(date = new Date()) {
     return [pad(date.getHours()), pad(date.getMinutes()), pad(date.getSeconds())].join(':');
 }
 
-/**
- * Creates a log writer whose file is opened lazily: an aborted run that never
- * logs anything does not leave an empty log file behind.
- */
 function createLogger(logsDir, { now = () => new Date() } = {}) {
     fs.mkdirSync(logsDir, { recursive: true });
 

@@ -1,10 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-/**
- * Builds a translate function from a locale dictionary. Missing keys fall back
- * to the key itself, and every occurrence of a `{placeholder}` is replaced.
- */
+
 function createTranslator(dict) {
     return (key, vars = {}) => {
         let text = Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : key;

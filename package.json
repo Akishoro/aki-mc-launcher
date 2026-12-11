@@ -3,7 +3,6 @@
   "version": "1.1.0",
   "description": "Lightweight CLI Minecraft launcher for Windows with automatic portable Java installation",
   "main": "index.js",
-  
   "keywords": [
     "minecraft",
     "launcher",
@@ -19,6 +18,7 @@
   "dependencies": {
     "adm-zip": "^0.6.1",
     "minecraft-launcher-core": "^3.18.2",
+    "msmc": "^5.0.5",
     "terminal-kit": "^3.1.4"
   }
 }

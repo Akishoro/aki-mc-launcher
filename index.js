@@ -12,6 +12,8 @@ const { term, renderHeader, renderProgressBar, selectMenu, askInput } = require(
 const { loadSettings } = require('./src/settings');
 const { runSettingsMenu } = require('./src/settings_menu');
 const { runModrinthMenu } = require('./src/modrinth_menu');
+const { runAuthMenu } = require('./src/auth_menu');
+const { runLoaderMenu } = require('./src/loader_menu'); 
 
 function validateLang(langCode) {
     const available = listLocales(CONFIG.paths.locales);
@@ -26,11 +28,13 @@ async function runInteractive() {
         langCode: CONFIG.defaultLang,
         t: loadLocale(CONFIG.paths.locales, CONFIG.defaultLang),
         username: CONFIG.defaultUsername,
-        version: CONFIG.defaultVersion
+        version: CONFIG.defaultVersion,
+        auth: null 
     };
 
     for (;;) {
         if (state.step === 1) {
+          
             renderHeader();
             term.bold('Select language / Выберите язык:\n');
             const choice = await selectMenu(['Русский (RU)', 'English (EN)']);
@@ -39,6 +43,7 @@ async function runInteractive() {
             state.t = loadLocale(CONFIG.paths.locales, state.langCode);
             state.step = 2;
         } else if (state.step === 2) {
+           
             renderHeader();
             const input = await askInput(state.t('askUsername'));
             if (input === null) {
@@ -50,19 +55,29 @@ async function runInteractive() {
         } else if (state.step === 3) {
            
             renderHeader();
-            term.bold(`${state.t('mainMenu')}\n\n`);
+            term.bold(`${state.t('mainMenu') || 'Main Menu'}\n\n`);
+
+            const authLabel = state.auth 
+                ? `[${state.auth.name}]` 
+                : `[${state.t('notLoggedIn') || 'Guest'}]`;
+
+           
             const menuItems = [
-                state.t('menuLaunch'),
-                state.t('menuSettings'),
-                state.t('menuModrinth'),
-                state.t('menuExit')
+                state.t('menuLaunch') || 'Launch Game',             
+                state.t('menuSettings') || 'Launcher Settings',    
+                'Modrinth',                                         
+                state.t('menuInstallLoader') || 'Установить модлоадер', 
+                `${state.t('menuAccount') || 'Account'} ${authLabel} (alpha)`, 
+                state.t('menuExit') || 'Exit'                     
             ];
+
             const choice = await selectMenu(menuItems);
             if (!choice) {
                 state.step = 2; 
                 continue;
             }
             
+           
             if (choice.selectedIndex === 0) {
                 state.step = 4; 
             } else if (choice.selectedIndex === 1) {
@@ -70,9 +85,19 @@ async function runInteractive() {
             } else if (choice.selectedIndex === 2) {
                 await runModrinthMenu(state.t, state.version, null); 
             } else if (choice.selectedIndex === 3) {
-                return null; 
+                await runLoaderMenu(state.t); 
+            } else if (choice.selectedIndex === 4) {
+              
+                const newAuth = await runAuthMenu(state.t, state.auth);
+                if (newAuth !== state.auth) {
+                    state.auth = newAuth;
+                    if (newAuth) state.username = newAuth.name;
+                }
+            } else if (choice.selectedIndex === 5) {
+                return null;
             }
         } else if (state.step === 4) {
+           
             renderHeader();
             const installed = getInstalledVersions(CONFIG.paths.versions);
             term.bold(`${state.t('selectVersion')}\n`);
@@ -98,6 +123,7 @@ async function runInteractive() {
             state.version = installed[choice.selectedIndex] || choice.selectedText;
             return state;
         } else if (state.step === 5) {
+           
             renderHeader();
             const input = await askInput(state.t('askVersion'));
             if (input === null) {
@@ -110,7 +136,7 @@ async function runInteractive() {
     }
 }
 
-async function runSession({ version, username, langCode, t, log, dryRun, settings }) {
+async function runSession({ version, username, langCode, t, log, dryRun, settings, auth }) {
     const memory = (settings && settings.memory) ? settings.memory : CONFIG.memory;
     const javaVer = getRequiredJavaVersion(version);
 
@@ -160,6 +186,7 @@ async function runSession({ version, username, langCode, t, log, dryRun, setting
         root: CONFIG.paths.root,
         javaPath,
         memory: memory,
+        authorization: auth ? auth.mclcAuth : undefined,
         log,
         onProgress: (event) => renderProgressBar(`${t('downloading')} [${event.type}]`, event.task, event.total),
         onData: (chunk) => process.stdout.write(`\n[GAME] ${chunk}`)
@@ -232,7 +259,8 @@ async function main() {
                 version: args.version, 
                 username: args.username || CONFIG.defaultUsername, 
                 langCode, 
-                t: loadLocale(CONFIG.paths.locales, langCode) 
+                t: loadLocale(CONFIG.paths.locales, langCode),
+                auth: null 
               }
             : await runInteractive();
 
@@ -240,7 +268,7 @@ async function main() {
 
         try { term.grabInput(false); } catch {}
 
-        const code = await runSession({ ...session, log, dryRun: args.dryRun, settings });
+        const code = await runSession({ ...session, log, dryRun: args.dryRun, settings, auth: session.auth });
         return await shutdown(code);
     } catch (error) {
         log.write('FATAL', error && error.stack ? error.stack : String(error));

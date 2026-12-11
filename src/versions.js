@@ -1,10 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-/**
- * Parses "1.20.4", "1.20.5-pre1", "1.21" and similar strings. Pre-release and
- * build suffixes are ignored, which is what Java version detection needs.
- */
+
 function parseMcVersion(version) {
     const match = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(version).trim());
     if (!match) return null;
@@ -15,10 +12,6 @@ function parseMcVersion(version) {
     };
 }
 
-/**
- * Maps a Minecraft version to the major Java release it needs.
- * Snapshots (e.g. 24w14a) are guessed from the year in their name.
- */
 function getRequiredJavaVersion(mcVersion) {
     const parsed = parseMcVersion(mcVersion);
     if (!parsed) {
@@ -27,7 +20,7 @@ function getRequiredJavaVersion(mcVersion) {
         return 17;
     }
 
-    // New style versioning planned by Mojang (26.1, 26.2, ...).
+    
     if (parsed.major >= 26) return 21;
     if (parsed.major > 1) return 21;
 

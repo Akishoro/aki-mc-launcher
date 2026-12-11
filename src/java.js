@@ -21,10 +21,7 @@ function delay(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/**
- * Recursively looks for a Java launcher inside `dir`, preferring javaw.exe so
- * Minecraft starts without an extra console window.
- */
+
 function findJavaExecutable(dir) {
     if (!fs.existsSync(dir)) return null;
 
@@ -56,8 +53,7 @@ function findJavaExecutable(dir) {
 }
 
 async function downloadFile(url, destination, onProgress) {
-    // The abort timer covers the whole transfer (headers + body). Passing a
-    // short timeout to fetch() alone would abort large downloads mid-stream.
+   
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error('Download timed out')), DOWNLOAD_TIMEOUT_MS);
 
@@ -117,10 +113,7 @@ async function downloadWithRetries(javaVer, destination, { log, onProgress, atte
     throw new Error(`Could not download Java ${javaVer} after ${attempts} attempts: ${describeError(lastError)}`);
 }
 
-/**
- * Returns a path to javaw.exe for the requested Java major version, downloading
- * a portable Adoptium JRE into runtime/java-<ver> on first use.
- */
+
 async function ensureJava(javaVer, { runtimeDir, t, log, onProgress, downloadOptions = {} }) {
     const installDir = path.join(runtimeDir, `java-${javaVer}`);
 
@@ -151,8 +144,7 @@ async function ensureJava(javaVer, { runtimeDir, t, log, onProgress, downloadOpt
             throw new Error('Downloaded Java archive does not contain javaw.exe');
         }
 
-        // Swap in the new installation only after a successful extraction, so a
-        // broken download can never leave a half-installed runtime behind.
+       
         fs.rmSync(installDir, { recursive: true, force: true });
         fs.renameSync(unpackDir, installDir);
 

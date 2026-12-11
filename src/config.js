@@ -1,7 +1,6 @@
 const path = require('path');
 
-// Project root: the folder that contains package.json (not the current working
-// directory), so the launcher works no matter where it is started from.
+
 const ROOT = path.resolve(__dirname, '..');
 
 const CONFIG = {

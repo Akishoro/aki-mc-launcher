@@ -41,5 +41,35 @@
   "noCompatibleVersion": "No compatible versions found",
   "noFiles": "No files available for this version",
   "modInstalled": "Mod installed",
-  "downloadFailed": "Download failed"
+  "downloadFailed": "Download failed",
+
+  "menuAccount": "Account",
+  "authMenuTitle": "Authorization",
+  "loggedInAs": "Logged in as",
+  "notLoggedIn": "Guest",
+  "authMicrosoft": "Sign in with Microsoft (Licensed)",
+  "authElyBy": "Sign in with Ely.by",
+  "authLogout": "Log out",
+  "loggedOut": "You have been logged out",
+  "authFailed": "Authorization failed",
+  "msAuthPrompt": "To sign in, open the link and enter the code:",
+  "elybyAuthPrompt": "Ely.by Sign In",
+  "askElyUsername": "Ely.by Username or E-mail:",
+  "askElyPassword": "Password (or password:totp if 2FA is enabled):",
+
+  "typeMods": "Mods",
+  "typeResourcepacks": "Resource Packs",
+  "typeShaders": "Shaders",
+  "typeDatapacks": "Data Packs",
+  "typePlugins": "Plugins",
+  "typeModpacks": "Modpacks",
+  "typeAll": "Any",
+  
+  "menuInstallLoader": "Install Mod Loader",
+  "loaderMenuTitle": "Mod Loader Installation",
+  "loaderFabric": "Fabric",
+  "loaderForge": "Forge",
+  "installingLoader": "Installing",
+  "loaderInstalled": "Mod loader installed successfully!"
+
 }

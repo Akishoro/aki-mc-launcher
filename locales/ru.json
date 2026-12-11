@@ -41,5 +41,36 @@
   "noCompatibleVersion": "Нет совместимых версий",
   "noFiles": "Нет файлов для этой версии",
   "modInstalled": "Мод установлен",
-  "downloadFailed": "Ошибка загрузки"
+  "downloadFailed": "Ошибка загрузки",
+
+  "menuAccount": "Аккаунт",
+  "authMenuTitle": "Авторизация",
+  "loggedInAs": "Вы вошли как",
+  "notLoggedIn": "Гость",
+  "authMicrosoft": "Войти через Microsoft (лицензия)",
+  "authElyBy": "Войти через Ely.by",
+  "authLogout": "Выйти из аккаунта",
+  "loggedOut": "Вы вышли из аккаунта",
+  "authFailed": "Ошибка авторизации",
+  "msAuthPrompt": "Для входа перейдите по ссылке и введите код:",
+  "elybyAuthPrompt": "Вход в Ely.by",
+  "askElyUsername": "Никнейм или E-mail Ely.by:",
+  "askElyPassword": "Пароль (или password:totp, если включена 2FA):",
+
+  "typeMods": "Моды (Mods)",
+  "typeResourcepacks": "Ресурспаки (Resource Packs)",
+  "typeShaders": "Шейдеры (Shaders)",
+  "typeDatapacks": "Датапаки (Data Packs)",
+  "typePlugins": "Плагины (Plugins)",
+  "typeModpacks": "Модпаки (Modpacks)",
+  "typeAll": "Все подряд (Any)",
+  
+  "menuInstallLoader": "Установить модлоадер",
+  "loaderMenuTitle": "Установка модлоадеров",
+  "loaderFabric": "Fabric",
+  "loaderForge": "Forge",
+  "installingLoader": "Установка",
+  "loaderInstalled": "Загрузчик успешно установлен!"
+
+
 }
