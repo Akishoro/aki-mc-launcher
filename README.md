@@ -21,6 +21,8 @@
 * **Offline mode** — instant profile by nickname; no Microsoft account required.
 * **Detailed logs** — every run writes a timestamped log into `logs/`. Files are created only when something is actually logged.
 * **Non-interactive CLI** — `--version`, `--username`, `--lang` and `--dry-run` for scripted use and smoke tests.
+* **Modrinth Integration** — search and download mods directly to your `minecraft/mods/` folder using the Modrinth API.
+* **Memory Allocation Settings** — customize the minimum and maximum RAM (e.g., 2G/4G) via the Settings menu. Preferences are saved to `settings.json`.
 
 ---
 
@@ -92,11 +94,15 @@ mc-launcher/
 ├─ index.js          entry point: TUI flow, CLI mode, shutdown handling
 ├─ src/
 │  ├─ args.js        command-line parsing and help
-│  ├─ config.js      paths, default version/nickname, memory
+│  ├─ config.js      paths, default version/nickname, memory defaults
 │  ├─ java.js        Java discovery, download, verification, extraction
 │  ├─ launch.js      minecraft-launcher-core wrapper with failure handling
 │  ├─ locales.js     locale loading and placeholder translation
 │  ├─ logger.js      lazy timestamped log files
+│  ├─ modrinth.js    Modrinth API client (search, fetch versions)
+│  ├─ modrinth_menu.js TUI for searching and downloading mods
+│  ├─ settings.js    read/write settings.json (memory allocation)
+│  ├─ settings_menu.js TUI for launcher preferences
 │  ├─ tui.js         terminal-kit menus, input, progress bar
 │  └─ versions.js    version parsing and Java requirement mapping
 ├─ locales/          ru.json, en.json
@@ -178,7 +184,7 @@ The test suite covers Java version mapping, locale completeness, argument parsin
 ## Roadmap
 
 * [ ] Microsoft account authentication (OAuth2)
-* [ ] Modrinth / CurseForge catalog: search and one-click install of mods, modpacks, shaders
+* [ ] ~~Modrinth~~ / CurseForge catalog: search and one-click install of mods, modpacks, shaders
 * [ ] Proxy / WARP support for unstable networks
 * [ ] Version management UI: per-version icons, renaming, deletion
 
